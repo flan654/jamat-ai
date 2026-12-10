@@ -32,16 +32,14 @@ jobs:
 
       - name: Generate debug keystore
         run: |
-          keytool -genkey -vkeystore DKEPR -storepass android -keypass android -dname "CN=Debug,O=Android,C=US" -alias signalto -validity 10000 -keystore debug.keystore
-      - name: Setup Android SDK
+          keytool -genkey -v -keystore debug.keystore -storepass android -lerpass android -dname "CN=Debug,O=Android,C=US" -alias androiddebukey -validity 10000 -keyalg RSA
+      - name: Setup Android SDK 
         uses: android-actions/setup-android@v3
         with:
           packages: 'platforms;android-36 build-tools;36.0.0 cmdline-tools;latest'
           accept-android-sdk-licenses: 'true'
-
       - name: Make gradlew executable
         run: chmod +x gradlew
-
       - name: Build Debug APK
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
