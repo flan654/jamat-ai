@@ -30,6 +30,9 @@ jobs:
           echo "${{ secrets.GOOGLE_SERVICES_JSON }}" | base64 -d > app/google-services.json
           echo "google-services.json written to app/"
 
+      - name: Generate debug keystore
+        run: |
+          keytool -genkey -vkeystore DKEPR -storepass android -keypass android -dname "CN=Debug,O=Android,C=US" -alias signalto -validity 10000 -keystore debug.keystore
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
