@@ -1,4 +1,4 @@
-﻿name: Build Debug APK
+name: Build Debug APK
 
 on:
   push:
@@ -55,4 +55,3 @@ jobs:
         run: |
           ls -la app/build/outputs/apk/debug/
           echo "APK ready for download from Actions artifacts"
-
