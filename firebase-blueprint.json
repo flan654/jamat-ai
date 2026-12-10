@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "LearnedRule": {
+      "title": "LearnedRule",
+      "description": "Distilled guardrail rule from user corrections or evaluations.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "ruleText": { "type": "string" },
+        "category": { "type": "string", "enum": ["LOGIC_FLAW", "HALLUCINATION", "INSTRUCTION_MISS", "TONE_STYLE", "EDGE_CASE", "MATH_CODE"] },
+        "triggerKeywords": { "type": "array" },
+        "confidence": { "type": "number" },
+        "timesApplied": { "type": "integer" },
+        "timesSucceeded": { "type": "integer" },
+        "status": { "type": "string", "enum": ["ACTIVE", "MASTERED", "ARCHIVED"] },
+        "source": { "type": "string", "enum": ["USER_CORRECTION", "AUTO_SELF_PLAY", "PREFLIGHT_CRITIC"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "ruleText", "category", "triggerKeywords", "confidence", "timesApplied", "timesSucceeded", "status", "source", "createdAt", "updatedAt"]
+    },
+    "MistakeEpisode": {
+      "title": "MistakeEpisode",
+      "description": "Recorded mistake with post-mortem analysis.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "prompt": { "type": "string" },
+        "flawedResponse": { "type": "string" },
+        "correctionNote": { "type": "string" },
+        "rootCause": { "type": "string" },
+        "category": { "type": "string", "enum": ["LOGIC_FLAW", "HALLUCINATION", "INSTRUCTION_MISS", "TONE_STYLE", "EDGE_CASE", "MATH_CODE"] },
+        "modelUsed": { "type": "string" },
+        "distilledRuleId": { "type": "string" },
+        "distilledRuleSummary": { "type": "string" },
+        "origin": { "type": "string", "enum": ["CHAT", "AUTO_TRAIN"] },
+        "resolved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "prompt", "flawedResponse", "correctionNote", "rootCause", "category", "modelUsed", "distilledRuleId", "distilledRuleSummary", "origin", "resolved", "createdAt", "updatedAt"]
+    },
+    "ChatTurn": {
+      "title": "ChatTurn",
+      "description": "User or Jamat AI message turn.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["USER", "ASSISTANT"] },
+        "content": { "type": "string" },
+        "modelUsed": { "type": "string" },
+        "appliedRuleIds": { "type": "array" },
+        "appliedRuleTitles": { "type": "array" },
+        "preFlightFixed": { "type": "boolean" },
+        "preFlightNote": { "type": "string" },
+        "feedbackState": { "type": "string", "enum": ["NONE", "VERIFIED", "FLAGGED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "content", "modelUsed", "appliedRuleIds", "appliedRuleTitles", "preFlightFixed", "preFlightNote", "feedbackState", "createdAt", "updatedAt"]
+    },
+    "SelfPlayRun": {
+      "title": "SelfPlayRun",
+      "description": "Darija or reasoning evaluation run.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "topic": { "type": "string" },
+        "challengePrompt": { "type": "string" },
+        "attemptResponse": { "type": "string" },
+        "judgeVerdict": { "type": "string" },
+        "passed": { "type": "boolean" },
+        "scoreDelta": { "type": "integer" },
+        "modelUsed": { "type": "string" },
+        "learnedRuleTitle": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "topic", "challengePrompt", "attemptResponse", "judgeVerdict", "passed", "scoreDelta", "modelUsed", "learnedRuleTitle", "createdAt", "updatedAt"]
+    },
+    "UserCompanionSettings": {
+      "title": "UserCompanionSettings",
+      "description": "User-controlled language, memory, voice, and opt-in proactive check-in preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "onboardingCompleted": { "type": "boolean" },
+        "preferredScript": { "type": "string", "enum": ["AUTO", "ARABIC", "ARABIZI"] },
+        "preferredReplyLanguage": { "type": "string", "enum": ["DARIJA", "MIRROR"] },
+        "memoryEnabled": { "type": "boolean" },
+        "learningEnabled": { "type": "boolean" },
+        "voiceEnabled": { "type": "boolean" },
+        "speechRate": { "type": "number" },
+        "checkInsEnabled": { "type": "boolean" },
+        "checkInFrequencyHours": { "type": "integer" },
+        "checkInChannel": { "type": "string", "enum": ["IN_APP_AND_NOTIFICATION", "IN_APP_ONLY"] },
+        "checkInTopics": { "type": "array" },
+        "allowHealthFollowUps": { "type": "boolean" },
+        "quietHoursStart": { "type": "integer" },
+        "quietHoursEnd": { "type": "integer" },
+        "lastCheckInAtMs": { "type": "integer" },
+        "lastUserReplyAtMs": { "type": "integer" },
+        "unansweredCheckInCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "onboardingCompleted", "preferredScript", "preferredReplyLanguage",
+        "memoryEnabled", "learningEnabled", "voiceEnabled", "speechRate",
+        "checkInsEnabled", "checkInFrequencyHours", "checkInChannel", "checkInTopics",
+        "allowHealthFollowUps", "quietHoursStart", "quietHoursEnd",
+        "lastCheckInAtMs", "lastUserReplyAtMs", "unansweredCheckInCount",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "StructuredMemory": {
+      "title": "StructuredMemory",
+      "description": "User-consented structured summary memory.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "summary": { "type": "string" },
+        "category": { "type": "string", "enum": ["PREFERENCE", "INTEREST", "PROJECT", "RELATIONSHIP", "HEALTH", "FINANCE", "LOCATION", "GENERAL"] },
+        "sensitive": { "type": "boolean" },
+        "consented": { "type": "boolean" },
+        "sourceSnippet": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "summary", "category", "sensitive", "consented", "sourceSnippet", "createdAt", "updatedAt"]
+    },
+    "UserCorrection": {
+      "title": "UserCorrection",
+      "description": "User correction to Darija phrasing, meaning, or preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "originalPrompt": { "type": "string" },
+        "aiResponse": { "type": "string" },
+        "correctionType": { "type": "string", "enum": ["WRONG_MEANING", "BETTER_DARIJA", "REMEMBER_PREFERENCE"] },
+        "preferredPhrase": { "type": "string" },
+        "explanation": { "type": "string" },
+        "scriptType": { "type": "string", "enum": ["ARABIC", "ARABIZI", "MIXED"] },
+        "appliedToPersonalMemory": { "type": "boolean" },
+        "sharedCandidateStatus": { "type": "string", "enum": ["PRIVATE_ONLY", "PENDING_REVIEW", "APPROVED_SHARED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "originalPrompt", "aiResponse", "correctionType", "preferredPhrase", "explanation", "scriptType", "appliedToPersonalMemory", "sharedCandidateStatus", "createdAt", "updatedAt"]
+    },
+    "CheckInLog": {
+      "title": "CheckInLog",
+      "description": "Opt-in proactive check-in log entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "messageText": { "type": "string" },
+        "topic": { "type": "string" },
+        "channel": { "type": "string", "enum": ["NOTIFICATION", "IN_APP"] },
+        "responded": { "type": "boolean" },
+        "dismissed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "messageText", "topic", "channel", "responded", "dismissed", "createdAt", "updatedAt"]
+    },
+    "SharedDarijaEntry": {
+      "title": "SharedDarijaEntry",
+      "description": "Verified, open-licensed Moroccan Darija knowledge base entry with attribution.",
+      "type": "object",
+      "properties": {
+        "darijaArabic": { "type": "string" },
+        "arabizi": { "type": "string" },
+        "meaning": { "type": "string" },
+        "example": { "type": "string" },
+        "region": { "type": "string" },
+        "tags": { "type": "array" },
+        "sourceId": { "type": "string" },
+        "sourceName": { "type": "string" },
+        "license": { "type": "string" },
+        "attribution": { "type": "string" },
+        "status": { "type": "string", "enum": ["APPROVED", "REVERTED"] },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["darijaArabic", "arabizi", "meaning", "example", "region", "tags", "sourceId", "sourceName", "license", "attribution", "status", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "KbSubmission": {
+      "title": "KbSubmission",
+      "description": "Sanitized, PII-free user suggestion awaiting admin review before shared KB inclusion.",
+      "type": "object",
+      "properties": {
+        "submittedByUid": { "type": "string" },
+        "darijaArabic": { "type": "string" },
+        "arabizi": { "type": "string" },
+        "meaning": { "type": "string" },
+        "exampleSentence": { "type": "string" },
+        "region": { "type": "string" },
+        "tags": { "type": "array" },
+        "attributionType": { "type": "string" },
+        "safetyCheckPassed": { "type": "boolean" },
+        "reviewStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED", "REVERTED"] },
+        "reviewerNotes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["submittedByUid", "darijaArabic", "arabizi", "meaning", "exampleSentence", "region", "tags", "attributionType", "safetyCheckPassed", "reviewStatus", "reviewerNotes", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/rules/{ruleId}": { "schema": { "$ref": "#/entities/LearnedRule" }, "description": "User guardrail rules" },
+    "/users/{userId}/mistakes/{mistakeId}": { "schema": { "$ref": "#/entities/MistakeEpisode" }, "description": "User mistake episodes" },
+    "/users/{userId}/messages/{messageId}": { "schema": { "$ref": "#/entities/ChatTurn" }, "description": "User chat turns" },
+    "/users/{userId}/trainingRuns/{runId}": { "schema": { "$ref": "#/entities/SelfPlayRun" }, "description": "Evaluation runs" },
+    "/users/{userId}/settings/{settingId}": { "schema": { "$ref": "#/entities/UserCompanionSettings" }, "description": "User Jamat AI companion settings" },
+    "/users/{userId}/memories/{memoryId}": { "schema": { "$ref": "#/entities/StructuredMemory" }, "description": "User-controlled structured memories" },
+    "/users/{userId}/corrections/{correctionId}": { "schema": { "$ref": "#/entities/UserCorrection" }, "description": "Private user Darija corrections" },
+    "/users/{userId}/checkInLogs/{logId}": { "schema": { "$ref": "#/entities/CheckInLog" }, "description": "User proactive check-in logs" },
+    "/shared_darija_kb/{entryId}": { "schema": { "$ref": "#/entities/SharedDarijaEntry" }, "description": "Shared moderated Darija KB" },
+    "/kb_submissions/{submissionId}": { "schema": { "$ref": "#/entities/KbSubmission" }, "description": "Moderated Darija KB community submissions" }
+  }
+}

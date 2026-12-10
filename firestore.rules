@@ -1,0 +1,339 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'mohamed.jammate@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['LOGIC_FLAW', 'HALLUCINATION', 'INSTRUCTION_MISS', 'TONE_STYLE', 'EDGE_CASE', 'MATH_CODE'];
+    }
+
+    function isValidStringList(listVal, maxLen, maxItemLen) {
+      return listVal is list &&
+             listVal.size() <= maxLen &&
+             (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= maxItemLen));
+    }
+
+    function isValidLearnedRule(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.ruleText is string && data.ruleText.size() >= 1 && data.ruleText.size() <= 600 &&
+             data.category is string && isValidCategory(data.category) &&
+             isValidStringList(data.triggerKeywords, 10, 60) &&
+             data.confidence is number && data.confidence >= 0.0 && data.confidence <= 1.0 &&
+             data.timesApplied is int && data.timesApplied >= 0 && data.timesApplied <= 1000000 &&
+             data.timesSucceeded is int && data.timesSucceeded >= 0 && data.timesSucceeded <= 1000000 &&
+             data.status is string && data.status in ['ACTIVE', 'MASTERED', 'ARCHIVED'] &&
+             data.source is string && data.source in ['USER_CORRECTION', 'AUTO_SELF_PLAY', 'PREFLIGHT_CRITIC'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMistakeEpisode(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 2000 &&
+             data.flawedResponse is string && data.flawedResponse.size() >= 1 && data.flawedResponse.size() <= 4000 &&
+             data.correctionNote is string && data.correctionNote.size() <= 1500 &&
+             data.rootCause is string && data.rootCause.size() >= 1 && data.rootCause.size() <= 800 &&
+             data.category is string && isValidCategory(data.category) &&
+             data.modelUsed is string && data.modelUsed.size() >= 1 && data.modelUsed.size() <= 80 &&
+             data.distilledRuleId is string && data.distilledRuleId.size() <= 128 &&
+             data.distilledRuleSummary is string && data.distilledRuleSummary.size() <= 300 &&
+             data.origin is string && data.origin in ['CHAT', 'AUTO_TRAIN'] &&
+             data.resolved is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatTurn(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.role is string && data.role in ['USER', 'ASSISTANT'] &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 8000 &&
+             data.modelUsed is string && data.modelUsed.size() <= 80 &&
+             isValidStringList(data.appliedRuleIds, 10, 128) &&
+             isValidStringList(data.appliedRuleTitles, 10, 140) &&
+             data.preFlightFixed is bool &&
+             data.preFlightNote is string && data.preFlightNote.size() <= 400 &&
+             data.feedbackState is string && data.feedbackState in ['NONE', 'VERIFIED', 'FLAGGED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSelfPlayRun(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 160 &&
+             data.challengePrompt is string && data.challengePrompt.size() >= 1 && data.challengePrompt.size() <= 2000 &&
+             data.attemptResponse is string && data.attemptResponse.size() >= 1 && data.attemptResponse.size() <= 4000 &&
+             data.judgeVerdict is string && data.judgeVerdict.size() >= 1 && data.judgeVerdict.size() <= 1500 &&
+             data.passed is bool &&
+             data.scoreDelta is int && data.scoreDelta >= -100 && data.scoreDelta <= 100 &&
+             data.modelUsed is string && data.modelUsed.size() >= 1 && data.modelUsed.size() <= 80 &&
+             data.learnedRuleTitle is string && data.learnedRuleTitle.size() <= 200 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCompanionSettings(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.onboardingCompleted is bool &&
+             data.preferredScript is string && data.preferredScript in ['AUTO', 'ARABIC', 'ARABIZI'] &&
+             data.preferredReplyLanguage is string && data.preferredReplyLanguage in ['DARIJA', 'MIRROR'] &&
+             data.memoryEnabled is bool &&
+             data.learningEnabled is bool &&
+             data.voiceEnabled is bool &&
+             data.speechRate is number && data.speechRate >= 0.5 && data.speechRate <= 2.0 &&
+             data.checkInsEnabled is bool &&
+             data.checkInFrequencyHours is int && data.checkInFrequencyHours >= 12 && data.checkInFrequencyHours <= 168 &&
+             data.checkInChannel is string && data.checkInChannel in ['IN_APP_AND_NOTIFICATION', 'IN_APP_ONLY'] &&
+             isValidStringList(data.checkInTopics, 8, 40) &&
+             data.allowHealthFollowUps is bool &&
+             data.quietHoursStart is int && data.quietHoursStart >= 0 && data.quietHoursStart <= 23 &&
+             data.quietHoursEnd is int && data.quietHoursEnd >= 0 && data.quietHoursEnd <= 23 &&
+             data.lastCheckInAtMs is int && data.lastCheckInAtMs >= 0 &&
+             data.lastUserReplyAtMs is int && data.lastUserReplyAtMs >= 0 &&
+             data.unansweredCheckInCount is int && data.unansweredCheckInCount >= 0 && data.unansweredCheckInCount <= 100 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStructuredMemory(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+             data.category is string && data.category in ['PREFERENCE', 'INTEREST', 'PROJECT', 'RELATIONSHIP', 'HEALTH', 'FINANCE', 'LOCATION', 'GENERAL'] &&
+             data.sensitive is bool &&
+             data.consented is bool && data.consented == true &&
+             data.sourceSnippet is string && data.sourceSnippet.size() <= 240 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserCorrection(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.originalPrompt is string && data.originalPrompt.size() >= 1 && data.originalPrompt.size() <= 2000 &&
+             data.aiResponse is string && data.aiResponse.size() >= 1 && data.aiResponse.size() <= 4000 &&
+             data.correctionType is string && data.correctionType in ['WRONG_MEANING', 'BETTER_DARIJA', 'REMEMBER_PREFERENCE'] &&
+             data.preferredPhrase is string && data.preferredPhrase.size() >= 1 && data.preferredPhrase.size() <= 500 &&
+             data.explanation is string && data.explanation.size() <= 1000 &&
+             data.scriptType is string && data.scriptType in ['ARABIC', 'ARABIZI', 'MIXED'] &&
+             data.appliedToPersonalMemory is bool &&
+             data.sharedCandidateStatus is string && data.sharedCandidateStatus in ['PRIVATE_ONLY', 'PENDING_REVIEW', 'APPROVED_SHARED', 'REJECTED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCheckInLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.messageText is string && data.messageText.size() >= 1 && data.messageText.size() <= 600 &&
+             data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 80 &&
+             data.channel is string && data.channel in ['NOTIFICATION', 'IN_APP'] &&
+             data.responded is bool &&
+             data.dismissed is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSharedDarijaEntry(data) {
+      return data.darijaArabic is string && data.darijaArabic.size() <= 400 &&
+             data.arabizi is string && data.arabizi.size() <= 400 &&
+             (data.darijaArabic.size() >= 1 || data.arabizi.size() >= 1) &&
+             data.meaning is string && data.meaning.size() >= 1 && data.meaning.size() <= 500 &&
+             data.example is string && data.example.size() <= 600 &&
+             data.region is string && data.region.size() >= 1 && data.region.size() <= 80 &&
+             isValidStringList(data.tags, 10, 40) &&
+             data.sourceId is string && data.sourceId.size() >= 1 && data.sourceId.size() <= 80 &&
+             data.sourceName is string && data.sourceName.size() >= 1 && data.sourceName.size() <= 140 &&
+             data.license is string && data.license.size() >= 1 && data.license.size() <= 120 &&
+             data.attribution is string && data.attribution.size() >= 1 && data.attribution.size() <= 300 &&
+             data.status is string && data.status in ['APPROVED', 'REVERTED'] &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidKbSubmission(data) {
+      return data.submittedByUid is string && data.submittedByUid.size() >= 1 && data.submittedByUid.size() <= 128 &&
+             data.darijaArabic is string && data.darijaArabic.size() <= 400 &&
+             data.arabizi is string && data.arabizi.size() <= 400 &&
+             (data.darijaArabic.size() >= 1 || data.arabizi.size() >= 1) &&
+             data.meaning is string && data.meaning.size() >= 1 && data.meaning.size() <= 500 &&
+             data.exampleSentence is string && data.exampleSentence.size() <= 600 &&
+             data.region is string && data.region.size() >= 1 && data.region.size() <= 80 &&
+             isValidStringList(data.tags, 10, 40) &&
+             data.attributionType is string && data.attributionType.size() >= 1 && data.attributionType.size() <= 80 &&
+             data.safetyCheckPassed is bool && data.safetyCheckPassed == true &&
+             data.reviewStatus is string && data.reviewStatus in ['PENDING', 'APPROVED', 'REJECTED', 'REVERTED'] &&
+             data.reviewerNotes is string && data.reviewerNotes.size() <= 300 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/rules/{ruleId} {
+      allow get: if isOwner(userId) && isValidId(ruleId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(ruleId) &&
+                       incoming().keys().hasAll(['userId', 'title', 'ruleText', 'category', 'triggerKeywords', 'confidence', 'timesApplied', 'timesSucceeded', 'status', 'source', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'ruleText', 'category', 'triggerKeywords', 'confidence', 'timesApplied', 'timesSucceeded', 'status', 'source', 'createdAt', 'updatedAt']) &&
+                       isValidLearnedRule(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(ruleId) && isValidLearnedRule(incoming(), userId) &&
+                       incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'ruleText', 'category', 'triggerKeywords', 'confidence', 'timesApplied', 'timesSucceeded', 'status', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(ruleId);
+    }
+
+    match /users/{userId}/mistakes/{mistakeId} {
+      allow get: if isOwner(userId) && isValidId(mistakeId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(mistakeId) &&
+                       incoming().keys().hasAll(['userId', 'prompt', 'flawedResponse', 'correctionNote', 'rootCause', 'category', 'modelUsed', 'distilledRuleId', 'distilledRuleSummary', 'origin', 'resolved', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'prompt', 'flawedResponse', 'correctionNote', 'rootCause', 'category', 'modelUsed', 'distilledRuleId', 'distilledRuleSummary', 'origin', 'resolved', 'createdAt', 'updatedAt']) &&
+                       isValidMistakeEpisode(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(mistakeId) && isValidMistakeEpisode(incoming(), userId) &&
+                       incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['resolved', 'distilledRuleId', 'distilledRuleSummary', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(mistakeId);
+    }
+
+    match /users/{userId}/messages/{messageId} {
+      allow get: if isOwner(userId) && isValidId(messageId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(messageId) &&
+                       incoming().keys().hasAll(['userId', 'role', 'content', 'modelUsed', 'appliedRuleIds', 'appliedRuleTitles', 'preFlightFixed', 'preFlightNote', 'feedbackState', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'role', 'content', 'modelUsed', 'appliedRuleIds', 'appliedRuleTitles', 'preFlightFixed', 'preFlightNote', 'feedbackState', 'createdAt', 'updatedAt']) &&
+                       isValidChatTurn(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(messageId) && isValidChatTurn(incoming(), userId) &&
+                       incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['feedbackState', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(messageId);
+    }
+
+    match /users/{userId}/trainingRuns/{runId} {
+      allow get: if isOwner(userId) && isValidId(runId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(runId) &&
+                       incoming().keys().hasAll(['userId', 'topic', 'challengePrompt', 'attemptResponse', 'judgeVerdict', 'passed', 'scoreDelta', 'modelUsed', 'learnedRuleTitle', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'topic', 'challengePrompt', 'attemptResponse', 'judgeVerdict', 'passed', 'scoreDelta', 'modelUsed', 'learnedRuleTitle', 'createdAt', 'updatedAt']) &&
+                       isValidSelfPlayRun(incoming(), userId);
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(runId);
+    }
+
+    match /users/{userId}/settings/{settingId} {
+      allow get: if isOwner(userId) && isValidId(settingId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(settingId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'onboardingCompleted', 'preferredScript', 'preferredReplyLanguage',
+                         'memoryEnabled', 'learningEnabled', 'voiceEnabled', 'speechRate',
+                         'checkInsEnabled', 'checkInFrequencyHours', 'checkInChannel', 'checkInTopics',
+                         'allowHealthFollowUps', 'quietHoursStart', 'quietHoursEnd',
+                         'lastCheckInAtMs', 'lastUserReplyAtMs', 'unansweredCheckInCount',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'onboardingCompleted', 'preferredScript', 'preferredReplyLanguage',
+                         'memoryEnabled', 'learningEnabled', 'voiceEnabled', 'speechRate',
+                         'checkInsEnabled', 'checkInFrequencyHours', 'checkInChannel', 'checkInTopics',
+                         'allowHealthFollowUps', 'quietHoursStart', 'quietHoursEnd',
+                         'lastCheckInAtMs', 'lastUserReplyAtMs', 'unansweredCheckInCount',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCompanionSettings(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(settingId) && isValidCompanionSettings(incoming(), userId) &&
+                       incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'onboardingCompleted', 'preferredScript', 'preferredReplyLanguage',
+                         'memoryEnabled', 'learningEnabled', 'voiceEnabled', 'speechRate',
+                         'checkInsEnabled', 'checkInFrequencyHours', 'checkInChannel', 'checkInTopics',
+                         'allowHealthFollowUps', 'quietHoursStart', 'quietHoursEnd',
+                         'lastCheckInAtMs', 'lastUserReplyAtMs', 'unansweredCheckInCount', 'updatedAt'
+                       ]);
+      allow delete: if isOwner(userId) && isValidId(settingId);
+    }
+
+    match /users/{userId}/memories/{memoryId} {
+      allow get: if isOwner(userId) && isValidId(memoryId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(memoryId) &&
+                       incoming().keys().hasAll(['userId', 'summary', 'category', 'sensitive', 'consented', 'sourceSnippet', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'summary', 'category', 'sensitive', 'consented', 'sourceSnippet', 'createdAt', 'updatedAt']) &&
+                       isValidStructuredMemory(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(memoryId) && isValidStructuredMemory(incoming(), userId) &&
+                       incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['summary', 'category', 'sensitive', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(memoryId);
+    }
+
+    match /users/{userId}/corrections/{correctionId} {
+      allow get: if isOwner(userId) && isValidId(correctionId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(correctionId) &&
+                       incoming().keys().hasAll(['userId', 'originalPrompt', 'aiResponse', 'correctionType', 'preferredPhrase', 'explanation', 'scriptType', 'appliedToPersonalMemory', 'sharedCandidateStatus', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'originalPrompt', 'aiResponse', 'correctionType', 'preferredPhrase', 'explanation', 'scriptType', 'appliedToPersonalMemory', 'sharedCandidateStatus', 'createdAt', 'updatedAt']) &&
+                       isValidUserCorrection(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(correctionId) && isValidUserCorrection(incoming(), userId) &&
+                       incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['preferredPhrase', 'explanation', 'appliedToPersonalMemory', 'sharedCandidateStatus', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(correctionId);
+    }
+
+    match /users/{userId}/checkInLogs/{logId} {
+      allow get: if isOwner(userId) && isValidId(logId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(logId) &&
+                       incoming().keys().hasAll(['userId', 'messageText', 'topic', 'channel', 'responded', 'dismissed', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'messageText', 'topic', 'channel', 'responded', 'dismissed', 'createdAt', 'updatedAt']) &&
+                       isValidCheckInLog(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(logId) && isValidCheckInLog(incoming(), userId) &&
+                       incoming().userId == existing().userId && incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['responded', 'dismissed', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(logId);
+    }
+
+    match /shared_darija_kb/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId) && (isAdmin() || existing().status == 'APPROVED');
+      allow list: if isAdmin() || (isSignedIn() && resource.data.status == 'APPROVED');
+      allow create: if isAdmin() && isValidId(entryId) &&
+                       incoming().keys().hasAll(['darijaArabic', 'arabizi', 'meaning', 'example', 'region', 'tags', 'sourceId', 'sourceName', 'license', 'attribution', 'status', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['darijaArabic', 'arabizi', 'meaning', 'example', 'region', 'tags', 'sourceId', 'sourceName', 'license', 'attribution', 'status', 'createdByUid', 'createdAt', 'updatedAt']) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       isValidSharedDarijaEntry(incoming());
+      allow update: if isAdmin() && isValidId(entryId) && isValidSharedDarijaEntry(incoming()) &&
+                       incoming().createdByUid == existing().createdByUid && incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['darijaArabic', 'arabizi', 'meaning', 'example', 'region', 'tags', 'status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(entryId);
+    }
+
+    match /kb_submissions/{submissionId} {
+      allow get: if isSignedIn() && isValidId(submissionId) && (isAdmin() || existing().submittedByUid == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.submittedByUid == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(submissionId) &&
+                       incoming().keys().hasAll(['submittedByUid', 'darijaArabic', 'arabizi', 'meaning', 'exampleSentence', 'region', 'tags', 'attributionType', 'safetyCheckPassed', 'reviewStatus', 'reviewerNotes', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['submittedByUid', 'darijaArabic', 'arabizi', 'meaning', 'exampleSentence', 'region', 'tags', 'attributionType', 'safetyCheckPassed', 'reviewStatus', 'reviewerNotes', 'createdAt', 'updatedAt']) &&
+                       incoming().submittedByUid == request.auth.uid &&
+                       incoming().reviewStatus == 'PENDING' &&
+                       incoming().reviewerNotes == '' &&
+                       isValidKbSubmission(incoming());
+      allow update: if isAdmin() && isValidId(submissionId) && isValidKbSubmission(incoming()) &&
+                       incoming().submittedByUid == existing().submittedByUid && incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['reviewStatus', 'reviewerNotes', 'updatedAt']);
+      allow delete: if isValidId(submissionId) && (isAdmin() || (isSignedIn() && existing().submittedByUid == request.auth.uid));
+    }
+  }
+}

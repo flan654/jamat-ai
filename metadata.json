@@ -1,0 +1,6 @@
+{
+  "name": "Jamat AI",
+  "description": "Warm, privacy-first Moroccan Darija conversational companion with verified open-licensed knowledge base, user-controlled memory, and opt-in check-ins.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Jamat AI</string>
+    <string name="nav_chat">Jamat</string>
+    <string name="nav_memory">Memory</string>
+    <string name="nav_kb">Darija KB</string>
+    <string name="nav_settings">Settings</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="auth_headline">Jamat AI</string>
+    <string name="auth_subhead">A warm, respectful Moroccan Darija conversational companion with user-controlled memory and verified open-licensed language resources.</string>
+</resources>
